@@ -1,0 +1,17 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.digitalfuture/chaindecode-x402",
+  "title": "ChainDecode — EVM/Base Calldata & Tx Risk Decoder",
+  "description": "EVM/Base calldata & ABI decoder, unlimited-approval & Permit2 tx risk auditor for AI agents (x402).",
+  "version": "0.1.0",
+  "repository": {
+    "url": "https://github.com/digitalfuture/chaindecode-x402",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://chaindecode.pulauberapi.workers.dev/mcp"
+    }
+  ]
+}
