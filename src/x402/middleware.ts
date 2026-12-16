@@ -38,6 +38,17 @@ function decodeBase64Json(raw: string): Record<string, unknown> | null {
   }
 }
 
+function mapNetworkForVersion(network: string, version: 1 | 2): string {
+  if (version === 1) {
+    if (network === "eip155:8453") return "base";
+    if (network === "eip155:84532") return "base-sepolia";
+  } else {
+    if (network === "base") return "eip155:8453";
+    if (network === "base-sepolia") return "eip155:84532";
+  }
+  return network;
+}
+
 export function buildPaymentRequiredPayload(requestUrl: string, spec: X402RouteSpec, env: Env) {
   const network = env.X402_NETWORK || DEFAULT_NETWORK;
   const asset = env.X402_ASSET || DEFAULT_ASSET;
@@ -53,10 +64,6 @@ export function buildPaymentRequiredPayload(requestUrl: string, spec: X402RouteS
         network,
         asset,
         amount,
-        maxAmountRequired: amount,
-        resource: requestUrl,
-        description: spec.description,
-        mimeType: "application/json",
         payTo,
         maxTimeoutSeconds: 60,
         extra: { name: "USD Coin", version: "2" },
@@ -119,19 +126,53 @@ export async function enforceX402Payment(
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (env.X402_FACILITATOR_AUTH) headers["Authorization"] = env.X402_FACILITATOR_AUTH;
 
+  const clientVersion: 1 | 2 = decoded.x402Version === 1 ? 1 : 2;
+  const baseRequirements = requiredPayload.accepts[0];
+  const paymentRequirements =
+    clientVersion === 1
+      ? {
+          scheme: baseRequirements.scheme,
+          network: mapNetworkForVersion(String(baseRequirements.network || DEFAULT_NETWORK), 1),
+          maxAmountRequired: String(spec.priceMicroUsdc),
+          resource: request.url,
+          description: spec.description,
+          mimeType: "application/json",
+          payTo: baseRequirements.payTo,
+          maxTimeoutSeconds: baseRequirements.maxTimeoutSeconds,
+          asset: baseRequirements.asset,
+          extra: baseRequirements.extra,
+        }
+      : {
+          scheme: baseRequirements.scheme,
+          network: mapNetworkForVersion(String(baseRequirements.network || DEFAULT_NETWORK), 2),
+          asset: baseRequirements.asset,
+          amount: String(spec.priceMicroUsdc),
+          payTo: baseRequirements.payTo,
+          maxTimeoutSeconds: baseRequirements.maxTimeoutSeconds,
+          extra: baseRequirements.extra,
+        };
+
   const verifyBody = JSON.stringify({
-    x402Version: 2,
-    paymentHeader,
+    x402Version: clientVersion,
     paymentPayload: decoded,
-    paymentRequirements: requiredPayload.accepts[0],
+    paymentRequirements,
   });
 
   let verifyOk = false;
+  let verifyReason = "Payment verification rejected";
   try {
     const vRes = await fetchFn(`${facilitatorBase}/verify`, { method: "POST", headers, body: verifyBody });
-    if (vRes.ok) {
-      const vJson = (await vRes.json()) as Record<string, unknown>;
+    let vJson: Record<string, unknown> | null = null;
+    try {
+      vJson = (await vRes.json()) as Record<string, unknown>;
+    } catch {
+      vJson = null;
+    }
+    if (vRes.ok && vJson) {
       verifyOk = Boolean(vJson.isValid ?? vJson.valid ?? false);
+      if (!verifyOk) verifyReason = String(vJson.invalidReason ?? vJson.invalidMessage ?? "invalid_payment");
+    } else if (vJson && (typeof vJson.invalidReason === "string" || typeof vJson.error === "string")) {
+      verifyReason = String(vJson.invalidReason ?? vJson.error);
     }
   } catch {
     verifyOk = false;
@@ -142,7 +183,7 @@ export async function enforceX402Payment(
       allowed: false,
       paid: false,
       verifyRejected: true,
-      response402: new Response(JSON.stringify({ ...requiredPayload, error: "Payment verification rejected" }), {
+      response402: new Response(JSON.stringify({ ...requiredPayload, error: `Payment verification rejected: ${verifyReason}` }), {
         status: 402,
         headers: {
           "Content-Type": "application/json; charset=utf-8",
