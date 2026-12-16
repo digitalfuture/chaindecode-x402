@@ -152,6 +152,11 @@ export function renderLandingHtml(origin: string, env: Env): string {
     <textarea id="demoInput">0x095ea7b3000000000000000000000000deadbeefdeadbeefdeadbeefdeadbeefdeadbeefffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff</textarea>
     <button onclick="runDemo()">Decode &amp; Check Risk (Free Demo)</button>
     <pre id="out"></pre>
+
+    <div style="margin-top:42px;padding-top:20px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+      <span style="color:var(--muted);font-size:0.85rem;">Listed in Official MCP Registry (<code>io.github.digitalfuture/chaindecode-x402</code>)</span>
+      <a href="https://glama.ai/mcp/connectors/io.github.digitalfuture/chaindecode-x402"><img src="https://glama.ai/mcp/connectors/io.github.digitalfuture/chaindecode-x402/badges/score.svg" alt="ChainDecode MCP connector on Glama" loading="lazy" /></a>
+    </div>
   </div>
   <script>
     async function runDemo() {
