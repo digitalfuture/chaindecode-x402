@@ -97,6 +97,10 @@ export async function handleRequest(request: Request, env: Env, deps: HandlerDep
   if (request.method === "GET" && path === "/.well-known/agent.json") {
     return jsonResponse(buildAgentCard(url.origin, env));
   }
+  if (request.method === "GET" && path === "/favicon.ico") {
+    const bytes = Uint8Array.from(atob("AAABAAEAEBAAAAEAIACKAAAAFgAAAIlQTkcNChoKAAAADUlIRFIAAAAQAAAAEAgGAAAAH/P/YQAAAFFJREFUeNpjUNZ1+k8JZgAR3PziZGHaG2Cx9wcYk2UATDM+Q3AagK4ZlyFYDcCmAZchGAagK3z04gMY4zKE+gZQ7AWqBCJVopEqCYm+eYESDAA40KQwEmzfKgAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
+    return withCors(new Response(bytes, { status: 200, headers: { "Content-Type": "image/x-icon", "Cache-Control": "public, max-age=86400" } }));
+  }
   if (request.method === "GET" && path === "/.well-known/x402.json") {
     return jsonResponse(buildX402DiscoveryJson(url.origin, env));
   }
@@ -138,6 +142,7 @@ export async function handleRequest(request: Request, env: Env, deps: HandlerDep
         title: env.APP_NAME || "ChainDecode",
         version: env.APP_VERSION || "0.1.0",
         description: "EVM/Base calldata decoder, ERC-20/Permit2 approval risk auditor & address inspector.",
+        contact: { name: "DigitalFuture", email: "contact@pulauberapi.workers.dev", url: "https://github.com/digitalfuture" },
       },
       servers: [{ url: url.origin }],
       paths,
