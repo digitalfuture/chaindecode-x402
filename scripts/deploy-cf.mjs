@@ -53,18 +53,25 @@ async function main() {
       body: JSON.stringify({ name: dbName }),
     });
   }
-  const sql = fs
-    .readFileSync(path.join(rootDir, "migrations", "0001_init.sql"), "utf8")
-    .split(/\r?\n/)
-    .filter((l) => !l.trim().startsWith("--"))
-    .join("\n");
-  for (const stmt of sql.split(/;\s*(?:\r?\n|$)/).map((s) => s.trim()).filter(Boolean)) {
-    await cfJson(`/d1/database/${db.uuid}/query`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sql: stmt }),
-    });
+  const migDir = path.join(rootDir, "migrations");
+  const migFiles = fs.readdirSync(migDir).filter((f) => f.endsWith(".sql")).sort();
+  let migCount = 0;
+  for (const file of migFiles) {
+    const sql = fs
+      .readFileSync(path.join(migDir, file), "utf8")
+      .split(/\r?\n/)
+      .filter((l) => !l.trim().startsWith("--"))
+      .join("\n");
+    for (const stmt of sql.split(/;\s*(?:\r?\n|$)/).map((s) => s.trim()).filter(Boolean)) {
+      await cfJson(`/d1/database/${db.uuid}/query`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sql: stmt }),
+      });
+      migCount += 1;
+    }
   }
+  console.log(`Applied ${migCount} D1 statements from ${migFiles.length} migration file(s).`);
 
   const sub = await cfJson("/workers/subdomain");
   const workerCode = fs.readFileSync(path.join(rootDir, "dist", "worker.js"), "utf8");
@@ -74,7 +81,7 @@ async function main() {
     bindings: [
       { type: "d1", name: "DB", id: db.uuid },
       { type: "plain_text", name: "APP_NAME", text: "ChainDecode" },
-      { type: "plain_text", name: "APP_VERSION", text: "0.1.0" },
+      { type: "plain_text", name: "APP_VERSION", text: "0.2.0" },
       { type: "plain_text", name: "X402_NETWORK", text: fileEnv.X402_NETWORK || "eip155:8453" },
       { type: "plain_text", name: "X402_ASSET", text: fileEnv.X402_ASSET || "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" },
       { type: "plain_text", name: "X402_FACILITATOR_URL", text: fileEnv.X402_FACILITATOR_URL || "https://facilitator.payai.network" },
@@ -118,7 +125,7 @@ async function main() {
     body: JSON.stringify({ to: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" }),
   });
   const pj = await p402.json();
-  console.log(`LIVE_402=${p402.status} PAY_TO=${pj.accepts?.[0]?.payTo} AMT=${pj.accepts?.[0]?.amount}`);
+  console.log(`LIVE_402=${p402.status} PAY_TO=${pj.accepts?.[0]?.payTo} AMT=${pj.accepts?.[0]?.amount} ALT_KEY=${pj.alternativePayment?.header}`);
 }
 
 main().catch((err) => {

@@ -6,7 +6,7 @@ import type { Env } from "../src/types.js";
 
 const TEST_ENV: Env = {
   APP_NAME: "ChainDecode",
-  APP_VERSION: "0.1.0",
+  APP_VERSION: "0.2.0",
   X402_NETWORK: "eip155:8453",
   X402_ASSET: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
   X402_FACILITATOR_URL: "https://facilitator.test",
@@ -116,5 +116,159 @@ test("x402 challenge, discovery endpoints, and MCP tools list work cleanly", asy
     { store }
   );
   const tools = ((await mcp.json()) as { result: { tools: unknown[] } }).result.tools;
-  assert.equal(tools.length, 4);
+  assert.equal(tools.length, 5);
+});
+
+test("Self-Serve Base USDC API key claim, anti-double-claim, balance & paid deduction", async () => {
+  const store = new MemoryMetricsStore();
+  const txHash = "0x" + "cd".repeat(32);
+  const payToTopic = "0x00000000000000000000000009e9519dc2b8492e5a272945e15d70199b8af6b4";
+  const fromTopic = "0x0000000000000000000000002222222222222222222222222222222222222222";
+  const mockBaseRpc: typeof fetch = async () =>
+    new Response(
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        result: {
+          status: "0x1",
+          logs: [
+            {
+              address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+              topics: [
+                "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+                fromTopic,
+                payToTopic,
+              ],
+              data: "0x000000000000000000000000000000000000000000000000000000000007a120", // 500000 ($0.50)
+            },
+          ],
+        },
+      }),
+      { status: 200 }
+    );
+
+  const claimRes = await handleRequest(
+    new Request("https://decode.example/v1/keys/claim", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ txHash }),
+    }),
+    TEST_ENV,
+    { store, fetchFn: mockBaseRpc }
+  );
+  assert.equal(claimRes.status, 200);
+  const claimed = (await claimRes.json()) as { ok: boolean; apiKey: string; balanceMicroUsdc: number };
+  assert.equal(claimed.ok, true);
+  assert.ok(claimed.apiKey.startsWith("cd_live_"));
+  assert.equal(claimed.balanceMicroUsdc, 500_000);
+
+  // Double-claim rejected with 409
+  const dupRes = await handleRequest(
+    new Request("https://decode.example/v1/keys/claim", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ txHash }),
+    }),
+    TEST_ENV,
+    { store, fetchFn: mockBaseRpc }
+  );
+  assert.equal(dupRes.status, 409);
+
+  // Paid REST call via X-API-Key deducts $0.002 (2000 micro-USDC)
+  const normal =
+    "0xa9059cbb" +
+    "0000000000000000000000001111111111111111111111111111111111111111" +
+    "00000000000000000000000000000000000000000000000000000000004c4b40";
+  const paidRes = await handleRequest(
+    new Request("https://decode.example/v1/decode/calldata", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-API-Key": claimed.apiKey },
+      body: JSON.stringify({ data: normal }),
+    }),
+    TEST_ENV,
+    { store }
+  );
+  assert.equal(paidRes.status, 200);
+  assert.equal(paidRes.headers.get("x-chaindecode-balance-microusdc"), "498000");
+
+  // Balance check
+  const balRes = await handleRequest(
+    new Request("https://decode.example/v1/keys/balance", {
+      headers: { Authorization: `Bearer ${claimed.apiKey}` },
+    }),
+    TEST_ENV,
+    { store }
+  );
+  assert.equal(balRes.status, 200);
+  const bal = (await balRes.json()) as { balanceMicroUsdc: number; callsCount: number };
+  assert.equal(bal.balanceMicroUsdc, 498_000);
+  assert.equal(bal.callsCount, 1);
+});
+
+test("MCP params._meta['x402/payment'] v2 transport and exact verify_rejected reason telemetry", async () => {
+  const store = new MemoryMetricsStore();
+  let seenVerifyBody: Record<string, unknown> | null = null;
+  const mockFacilitatorOk: typeof fetch = async (url, init) => {
+    const u = String(url);
+    if (u.endsWith("/verify")) {
+      seenVerifyBody = JSON.parse(String(init?.body || "{}")) as Record<string, unknown>;
+      return new Response(JSON.stringify({ isValid: true }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ success: true, transaction: "0xbeef" }), { status: 200 });
+  };
+
+  const normal =
+    "0xa9059cbb" +
+    "0000000000000000000000001111111111111111111111111111111111111111" +
+    "00000000000000000000000000000000000000000000000000000000004c4b40";
+  const mcpPaidRes = await handleRequest(
+    new Request("https://decode.example/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 2,
+        method: "tools/call",
+        params: {
+          name: "decode_calldata",
+          arguments: { data: normal },
+          _meta: {
+            "x402/payment": { x402Version: 2, scheme: "exact", network: "eip155:8453", payload: { sig: "0x1" } },
+          },
+        },
+      }),
+    }),
+    TEST_ENV,
+    { store, fetchFn: mockFacilitatorOk }
+  );
+  assert.equal(mcpPaidRes.status, 200);
+  assert.ok(mcpPaidRes.headers.get("payment-response"));
+  const reqs = (seenVerifyBody as { paymentRequirements: Record<string, unknown> } | null)?.paymentRequirements;
+  assert.equal(reqs?.amount, "2000");
+  assert.equal("maxAmountRequired" in (reqs || {}), false);
+
+  // Verify rejection logs exact sanitized reason
+  const mockFacilitatorReject: typeof fetch = async () =>
+    new Response(JSON.stringify({ isValid: false, invalidReason: "expired_authorization" }), { status: 200 });
+  const rejRes = await handleRequest(
+    new Request("https://decode.example/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 3,
+        method: "tools/call",
+        params: {
+          name: "decode_calldata",
+          arguments: { data: normal },
+          _meta: { "x402/payment": { x402Version: 2, scheme: "exact" } },
+        },
+      }),
+    }),
+    TEST_ENV,
+    { store, fetchFn: mockFacilitatorReject }
+  );
+  assert.equal(rejRes.status, 402);
+  const metrics = await store.getMetricsSummary();
+  assert.ok(metrics.some((m) => m.route === "/mcp:decode_calldata:verify_rejected:expired_authorization"));
 });

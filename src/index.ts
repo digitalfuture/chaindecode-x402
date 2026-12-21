@@ -1,15 +1,16 @@
 import type { Env } from "./types.js";
 import { getStore, type MetricsStore } from "./storage/d1.js";
 import { auditTransaction, decodeCalldata, inspectAddress, SUPPORTED_CHAINS } from "./decoder/evm.js";
-import { enforceX402Payment, type X402RouteSpec } from "./x402/middleware.js";
+import { enforceX402Payment, sanitizeVerifyReason, type X402RouteSpec } from "./x402/middleware.js";
+import { claimUsdcApiKey, extractApiKey, lookupApiKeyBalance } from "./keys/usdc-keys.js";
 import { handleMcpRequest } from "./mcp/handler.js";
 import { buildAgentCard, buildLlmsTxt, buildX402DiscoveryJson, renderLandingHtml } from "./web/landing.js";
 
 const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, PAYMENT-SIGNATURE, X-PAYMENT",
-  "Access-Control-Expose-Headers": "PAYMENT-REQUIRED, PAYMENT-RESPONSE",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-API-Key, PAYMENT-SIGNATURE, X-PAYMENT",
+  "Access-Control-Expose-Headers": "PAYMENT-REQUIRED, PAYMENT-RESPONSE, X-ChainDecode-Balance-MicroUsdc",
 };
 
 function withCors(res: Response): Response {
@@ -140,7 +141,7 @@ export async function handleRequest(request: Request, env: Env, deps: HandlerDep
       openapi: "3.1.0",
       info: {
         title: env.APP_NAME || "ChainDecode",
-        version: env.APP_VERSION || "0.1.0",
+        version: env.APP_VERSION || "0.2.0",
         description: "EVM/Base calldata decoder, ERC-20/Permit2 approval risk auditor & address inspector.",
         contact: { name: "DigitalFuture", email: "contact@pulauberapi.workers.dev", url: "https://github.com/digitalfuture" },
       },
@@ -160,7 +161,7 @@ export async function handleRequest(request: Request, env: Env, deps: HandlerDep
     return jsonResponse({
       status: "ok",
       name: env.APP_NAME || "ChainDecode",
-      version: env.APP_VERSION || "0.1.0",
+      version: env.APP_VERSION || "0.2.0",
       chains: Object.keys(SUPPORTED_CHAINS),
       x402Enabled: env.X402_ENABLED !== "false",
       network: env.X402_NETWORK || "eip155:8453",
@@ -188,15 +189,63 @@ export async function handleRequest(request: Request, env: Env, deps: HandlerDep
     }
   }
 
+  if (request.method === "POST" && path === "/v1/keys/claim") {
+    let body: Record<string, unknown>;
+    try {
+      body = (await request.json()) as Record<string, unknown>;
+    } catch {
+      return jsonResponse({ error: "Invalid JSON body" }, 400);
+    }
+    const res = await claimUsdcApiKey(
+      {
+        txHash: typeof body.txHash === "string" ? body.txHash : undefined,
+        apiKey: typeof body.apiKey === "string" ? body.apiKey : undefined,
+      },
+      env,
+      store,
+      fetchFn
+    );
+    await store.recordMetric("/v1/keys/claim", res.ok ? "free" : "error");
+    return jsonResponse(res, res.status);
+  }
+
+  if (request.method === "GET" && path === "/v1/keys/balance") {
+    const apiKey = extractApiKey(request);
+    if (!apiKey) {
+      return jsonResponse(
+        { error: "Pass X-API-Key: cd_live_... (or Authorization: Bearer cd_live_...) header." },
+        401
+      );
+    }
+    const rec = await lookupApiKeyBalance(apiKey, store);
+    if (!rec) return jsonResponse({ error: "API key not found." }, 404);
+    await store.recordMetric("/v1/keys/balance", "free");
+    return jsonResponse({
+      keyPrefix: rec.keyPrefix,
+      balanceMicroUsdc: rec.balanceMicroUsdc,
+      balanceUsd: Number((rec.balanceMicroUsdc / 1e6).toFixed(6)),
+      totalDepositedMicroUsdc: rec.totalDepositedMicroUsdc,
+      totalSpentMicroUsdc: rec.totalSpentMicroUsdc,
+      callsCount: rec.callsCount,
+      createdAt: rec.createdAt,
+      lastUsedAt: rec.lastUsedAt,
+    });
+  }
+
   if (request.method === "POST" && path === "/mcp") {
     return withCors(await handleMcpRequest(request, env, store, fetchFn));
   }
 
   const spec = ROUTE_SPECS[path];
   if (request.method === "POST" && spec) {
-    const pay = await enforceX402Payment(request, spec, env, fetchFn);
+    const pay = await enforceX402Payment(request, spec, env, fetchFn, { store });
     if (!pay.allowed && pay.response402) {
-      await store.recordMetric(pay.verifyRejected ? `${path}:verify_rejected` : path, pay.verifyRejected ? "error" : "challenge_402");
+      await store.recordMetric(
+        pay.verifyRejected
+          ? `${path}:verify_rejected:${sanitizeVerifyReason(pay.verifyReason)}`
+          : path,
+        pay.verifyRejected ? "error" : "challenge_402"
+      );
       return withCors(pay.response402);
     }
 
@@ -240,7 +289,11 @@ export async function handleRequest(request: Request, env: Env, deps: HandlerDep
     if (pay.paid && pay.settle) {
       const settled = await pay.settle();
       if (settled.paymentResponseHeader) extraHeaders["PAYMENT-RESPONSE"] = settled.paymentResponseHeader;
-      await store.recordMetric(path, "paid", settled.ok ? spec.priceMicroUsdc : 0);
+      if (typeof settled.remainingBalanceMicroUsdc === "number") {
+        extraHeaders["X-ChainDecode-Balance-MicroUsdc"] = String(settled.remainingBalanceMicroUsdc);
+      }
+      const routeLabel = pay.paymentMethod === "api_key" ? `${path}:key` : path;
+      await store.recordMetric(routeLabel, "paid", settled.ok ? spec.priceMicroUsdc : 0);
     } else {
       await store.recordMetric(path, "free");
     }

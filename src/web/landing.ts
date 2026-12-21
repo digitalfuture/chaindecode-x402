@@ -6,7 +6,7 @@ export function buildAgentCard(origin: string, env: Env): Record<string, unknown
     description:
       "EVM/Base calldata & ABI decoder, unlimited-approval & Permit2 transaction risk auditor, and live address inspector for autonomous AI agents. Pay-per-call via x402 (USDC on Base).",
     url: origin,
-    version: env.APP_VERSION || "0.1.0",
+    version: env.APP_VERSION || "0.2.0",
     protocols: {
       mcp: `${origin}/mcp`,
       x402: {
@@ -76,10 +76,14 @@ export function buildLlmsTxt(origin: string, env: Env): string {
 - A2A Agent Card: ${origin}/.well-known/agent.json
 - Remote MCP Server: ${origin}/mcp
 
-## Paid Endpoints (x402 v2 — USDC on Base)
+## Paid Endpoints (x402 v2/v1 or Prepaid Base USDC API Key)
 - POST ${origin}/v1/decode/calldata ($0.002 USDC): Decode 0x hex calldata + OpenChain ABI lookup + risk verdict.
 - POST ${origin}/v1/audit/tx ($0.003 USDC): Full pre-flight transaction audit (RPC contract check, token info, calldata decode, risk score).
 - POST ${origin}/v1/inspect/address ($0.002 USDC): Live EOA/contract check + native ETH/POL + USDC balance on Base/ETH/Arbitrum/Polygon.
+
+## Self-Serve Prepaid Base USDC API Keys (No x402 wallet required)
+- POST ${origin}/v1/keys/claim (or MCP tool claim_usdc_api_key): Submit a Base Mainnet USDC transfer txHash (>= $0.10) to receive an instant X-API-Key (cd_live_...).
+- GET ${origin}/v1/keys/balance: Check remaining micro-USDC credit balance.
 
 ## Free Demo
 - POST ${origin}/demo/decode (Free): Decode any EVM calldata snippet without payment.
@@ -87,7 +91,7 @@ export function buildLlmsTxt(origin: string, env: Env): string {
 }
 
 export function renderLandingHtml(origin: string, env: Env): string {
-  const version = env.APP_VERSION || "0.1.0";
+  const version = env.APP_VERSION || "0.2.0";
   const network = env.X402_NETWORK || "eip155:8453";
   return `<!DOCTYPE html>
 <html lang="en">
