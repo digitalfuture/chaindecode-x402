@@ -15,11 +15,14 @@ interface JsonRpcRequest {
 const MCP_TOOLS = [
   {
     name: "chaindecode_info",
+    title: "ChainDecode Info & Pricing",
     description: "Free tool returning ChainDecode supported EVM chains (Base, Ethereum, Arbitrum, Polygon), x402 pricing & prepaid API key info.",
     inputSchema: { type: "object", properties: {} },
+    annotations: { title: "ChainDecode Info & Pricing", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   {
     name: "claim_usdc_api_key",
+    title: "Claim Prepaid Base USDC API Key",
     description:
       "Free self-serve tool: verify a Base Mainnet USDC transfer (>= $0.10) to ChainDecode's payTo address and receive (or top up) a prepaid X-API-Key (cd_live_...) for paid tools without x402 signing.",
     inputSchema: {
@@ -30,18 +33,22 @@ const MCP_TOOLS = [
         apiKey: { type: "string", description: "Optional existing cd_live_... key to top up" },
       },
     },
+    annotations: { title: "Claim Prepaid Base USDC API Key", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   },
   {
     name: "decode_calldata",
+    title: "Decode EVM Calldata & Risk Flags",
     description: "Paid ($0.002 USDC via x402). Decodes EVM hex calldata, resolves unknown selectors via OpenChain, and flags unlimited approvals, setApprovalForAll, Permit2, and admin risks.",
     inputSchema: {
       type: "object",
       required: ["data"],
       properties: { data: { type: "string", description: "0x-prefixed hex calldata" } },
     },
+    annotations: { title: "Decode EVM Calldata & Risk Flags", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
   {
     name: "audit_tx",
+    title: "Pre-Flight EVM Transaction Audit",
     description: "Paid ($0.003 USDC via x402). Pre-flight EVM transaction security audit on Base/Ethereum/Arbitrum/Polygon: live contract check, token symbol/decimals, calldata decode & risk verdict.",
     inputSchema: {
       type: "object",
@@ -53,9 +60,11 @@ const MCP_TOOLS = [
         valueWei: { type: "string", description: "Optional native value in wei" },
       },
     },
+    annotations: { title: "Pre-Flight EVM Transaction Audit", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
   {
     name: "inspect_address",
+    title: "Inspect EVM Address & Balances",
     description: "Paid ($0.002 USDC via x402). Inspects an EVM address on Base/Ethereum/Arbitrum/Polygon: EOA vs smart contract bytecode size, native ETH/POL balance, and live USDC balance.",
     inputSchema: {
       type: "object",
@@ -65,6 +74,7 @@ const MCP_TOOLS = [
         address: { type: "string" },
       },
     },
+    annotations: { title: "Inspect EVM Address & Balances", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
 ];
 
