@@ -12,25 +12,36 @@ interface JsonRpcRequest {
   params?: Record<string, unknown>;
 }
 
+const TOOL_ALIASES: Record<string, string> = {
+  chaindecode_info: "get_chaindecode_info",
+};
+
 const MCP_TOOLS = [
   {
-    name: "chaindecode_info",
-    title: "ChainDecode Info & Pricing",
-    description: "Free tool returning ChainDecode supported EVM chains (Base, Ethereum, Arbitrum, Polygon), x402 pricing & prepaid API key info.",
+    name: "get_chaindecode_info",
+    title: "Get ChainDecode Info & Pricing",
+    description:
+      "Free tool returning ChainDecode supported EVM chains (Base, Ethereum, Arbitrum, Polygon), live Base & Solana USDC pricing (x402 or prepaid API keys), Polar.sh card credits, and storefront links. Returns JSON with name, version, chains, paidTools, and paymentMethods; never fails on valid JSON-RPC calls.",
     inputSchema: { type: "object", properties: {} },
-    annotations: { title: "ChainDecode Info & Pricing", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { title: "Get ChainDecode Info & Pricing", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   {
     name: "claim_usdc_api_key",
     title: "Claim Prepaid Base USDC API Key",
     description:
-      "Free self-serve tool: verify a Base Mainnet USDC transfer (>= $0.10) to ChainDecode's payTo address and receive (or top up) a prepaid X-API-Key (cd_live_...) for paid tools without x402 signing.",
+      "Free self-serve tool: verify a Base Mainnet USDC transfer (>= $0.10) to ChainDecode's payTo address and issue or top up a prepaid X-API-Key (cd_live_...) for paid tools without x402 signing. Returns JSON with ok, apiKey, and balanceMicroUsdc; returns isError=true if txHash is invalid, already claimed, or below $0.10 USDC.",
     inputSchema: {
       type: "object",
       required: ["txHash"],
       properties: {
-        txHash: { type: "string", description: "Base Mainnet USDC transfer transaction hash (0x...)" },
-        apiKey: { type: "string", description: "Optional existing cd_live_... key to top up" },
+        txHash: {
+          type: "string",
+          description: "Base Mainnet 0x transaction hash (66-char hex) of a confirmed USDC transfer (>= $0.10) to ChainDecode PAY_TO_ADDRESS.",
+        },
+        apiKey: {
+          type: "string",
+          description: "Optional existing cd_live_... API key to top up instead of issuing a new key.",
+        },
       },
     },
     annotations: { title: "Claim Prepaid Base USDC API Key", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
@@ -38,26 +49,34 @@ const MCP_TOOLS = [
   {
     name: "decode_calldata",
     title: "Decode EVM Calldata & Risk Flags",
-    description: "Paid ($0.002 USDC via x402). Decodes EVM hex calldata, resolves unknown selectors via OpenChain, and flags unlimited approvals, setApprovalForAll, Permit2, and admin risks.",
+    description:
+      "Paid ($0.002 USDC via x402 or X-API-Key). Decodes EVM hex calldata, resolves unknown 4-byte selectors via OpenChain, and flags unlimited approvals, setApprovalForAll, Permit2, and admin risks. Returns JSON with selector, signature, args, riskScore, and findings; returns HTTP 402 if unpaid or JSON-RPC error on invalid hex.",
     inputSchema: {
       type: "object",
       required: ["data"],
-      properties: { data: { type: "string", description: "0x-prefixed hex calldata" } },
+      properties: {
+        data: { type: "string", description: "0x-prefixed hex-encoded EVM calldata (e.g. '0x095ea7b3...')." },
+      },
     },
     annotations: { title: "Decode EVM Calldata & Risk Flags", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
   {
     name: "audit_tx",
     title: "Pre-Flight EVM Transaction Audit",
-    description: "Paid ($0.003 USDC via x402). Pre-flight EVM transaction security audit on Base/Ethereum/Arbitrum/Polygon: live contract check, token symbol/decimals, calldata decode & risk verdict.",
+    description:
+      "Paid ($0.003 USDC via x402 or X-API-Key). Runs a pre-flight EVM transaction security audit on Base/Ethereum/Arbitrum/Polygon: live contract bytecode check, token symbol/decimals, calldata decoding, and risk verdict. Returns JSON with verdict, riskScore, targetInfo, decodedCall, and findings; returns HTTP 402 if unpaid.",
     inputSchema: {
       type: "object",
       required: ["to"],
       properties: {
-        chain: { type: "string", enum: ["base", "ethereum", "arbitrum", "polygon"] },
-        to: { type: "string", description: "Destination 0x address" },
-        data: { type: "string", description: "Optional 0x hex calldata" },
-        valueWei: { type: "string", description: "Optional native value in wei" },
+        chain: {
+          type: "string",
+          enum: ["base", "ethereum", "arbitrum", "polygon"],
+          description: "Target EVM network name: 'base', 'ethereum', 'arbitrum', or 'polygon' (default 'base').",
+        },
+        to: { type: "string", description: "Destination 0x EVM address (42-char hex)." },
+        data: { type: "string", description: "Optional 0x-prefixed hex calldata sent to the destination address." },
+        valueWei: { type: "string", description: "Optional native token value in wei as a decimal string (e.g. '0')." },
       },
     },
     annotations: { title: "Pre-Flight EVM Transaction Audit", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
@@ -65,13 +84,18 @@ const MCP_TOOLS = [
   {
     name: "inspect_address",
     title: "Inspect EVM Address & Balances",
-    description: "Paid ($0.002 USDC via x402). Inspects an EVM address on Base/Ethereum/Arbitrum/Polygon: EOA vs smart contract bytecode size, native ETH/POL balance, and live USDC balance.",
+    description:
+      "Paid ($0.002 USDC via x402 or X-API-Key). Inspects an EVM address on Base/Ethereum/Arbitrum/Polygon: EOA vs smart contract bytecode size, native ETH/POL balance, and live USDC balance. Returns JSON with isContract, bytecodeSize, nativeBalance, and usdcBalance; returns HTTP 402 if unpaid or JSON-RPC error on invalid address.",
     inputSchema: {
       type: "object",
       required: ["address"],
       properties: {
-        chain: { type: "string", enum: ["base", "ethereum", "arbitrum", "polygon"] },
-        address: { type: "string" },
+        chain: {
+          type: "string",
+          enum: ["base", "ethereum", "arbitrum", "polygon"],
+          description: "Target EVM network name: 'base', 'ethereum', 'arbitrum', or 'polygon' (default 'base').",
+        },
+        address: { type: "string", description: "0x-prefixed EVM wallet or contract address (42-char hex) to inspect." },
       },
     },
     annotations: { title: "Inspect EVM Address & Balances", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
@@ -117,7 +141,7 @@ export async function handleMcpRequest(
     return rpcOk(body.id, {
       protocolVersion: "2025-03-26",
       capabilities: { tools: {} },
-      serverInfo: { name: env.APP_NAME || "ChainDecode", version: env.APP_VERSION || "0.2.0" },
+      serverInfo: { name: env.APP_NAME || "ChainDecode", version: env.APP_VERSION || "0.2.1" },
     });
   }
   if (body.method === "ping") return rpcOk(body.id, {});
@@ -125,15 +149,16 @@ export async function handleMcpRequest(
 
   if (body.method === "tools/call") {
     const params = body.params ?? {};
-    const toolName = String(params.name ?? "");
+    const rawToolName = String(params.name ?? "");
+    const toolName = TOOL_ALIASES[rawToolName] ?? rawToolName;
     const args = (params.arguments ?? {}) as Record<string, unknown>;
     const rpcMeta =
       params._meta && typeof params._meta === "object"
         ? (params._meta as Record<string, unknown>)
         : undefined;
 
-    if (toolName === "chaindecode_info") {
-      await store.recordMetric("/mcp:chaindecode_info", "free");
+    if (toolName === "get_chaindecode_info") {
+      await store.recordMetric("/mcp:get_chaindecode_info", "free");
       return rpcOk(body.id, {
         content: [
           {
@@ -141,12 +166,16 @@ export async function handleMcpRequest(
             text: JSON.stringify(
               {
                 name: env.APP_NAME || "ChainDecode",
-                version: env.APP_VERSION || "0.2.0",
+                version: env.APP_VERSION || "0.2.1",
+                brandPortal: "https://digitalfuture.cloud.run",
                 chains: Object.keys(SUPPORTED_CHAINS),
                 network: env.X402_NETWORK || "eip155:8453",
                 payTo: env.PAY_TO_ADDRESS || null,
                 paidTools: { decode_calldata: "$0.002", audit_tx: "$0.003", inspect_address: "$0.002" },
                 cardPaymentUrl: POLAR_CHECKOUT_URL,
+                storefronts: {
+                  creatorStorefront: "https://www.agensi.io/creators/digitalfuture",
+                },
                 paymentMethods: [
                   `Card / Apple Pay Prepaid Key (X-API-Key: DF_LIVE_-... via ${POLAR_CHECKOUT_URL} — works across all 8 DigitalFuture services)`,
                   "x402 v2 / v1 (Base USDC eip155:8453 & Solana USDC solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp) via PAYMENT-SIGNATURE / X-PAYMENT or MCP params._meta['x402/payment']",

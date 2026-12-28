@@ -3,7 +3,7 @@
   "name": "io.github.digitalfuture/chaindecode-x402",
   "title": "ChainDecode — EVM/Base Calldata & Tx Risk Decoder",
   "description": "EVM/Base calldata & ABI decoder, unlimited-approval & Permit2 tx risk auditor for AI agents (x402).",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "repository": {
     "url": "https://github.com/digitalfuture/chaindecode-x402",
     "source": "github"
