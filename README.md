@@ -12,6 +12,8 @@
 - **📦 Offline Standalone Skill ($6 on Agensi.io):** https://www.agensi.io/skills/evm-and-base-calldata-abi-and-tx-approval-auditor
 <!-- QUICK_PAY_END -->
 
+[![ChainDecode MCP on mcprush](https://mcprush.com/badge/chaindecode-evm-base-calldata-tx-risk-decoder-mcp/score.svg)](https://mcprush.com/to/chaindecode-evm-base-calldata-tx-risk-decoder-mcp?ref=badge)
+
 **Live Endpoint:** https://chaindecode.pulauberapi.workers.dev  
 **Remote MCP (Streamable HTTP):** `https://chaindecode.pulauberapi.workers.dev/mcp`  
 **x402 Manifest:** `https://chaindecode.pulauberapi.workers.dev/.well-known/x402.json`  
