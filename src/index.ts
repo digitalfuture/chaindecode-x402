@@ -142,7 +142,7 @@ export async function handleRequest(request: Request, env: Env, deps: HandlerDep
       openapi: "3.1.0",
       info: {
         title: env.APP_NAME || "ChainDecode",
-        version: env.APP_VERSION || "0.2.0",
+        version: env.APP_VERSION || "0.2.2",
         description: "EVM/Base calldata decoder, ERC-20/Permit2 approval risk auditor & address inspector.",
         contact: { name: "DigitalFuture", email: "contact@pulauberapi.workers.dev", url: "https://github.com/digitalfuture" },
       },
@@ -162,7 +162,7 @@ export async function handleRequest(request: Request, env: Env, deps: HandlerDep
     return jsonResponse({
       status: "ok",
       name: env.APP_NAME || "ChainDecode",
-      version: env.APP_VERSION || "0.2.0",
+      version: env.APP_VERSION || "0.2.2",
       chains: Object.keys(SUPPORTED_CHAINS),
       x402Enabled: env.X402_ENABLED !== "false",
       network: env.X402_NETWORK || "eip155:8453",

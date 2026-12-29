@@ -6,7 +6,7 @@ export function buildAgentCard(origin: string, env: Env): Record<string, unknown
     description:
       "EVM/Base calldata & ABI decoder, unlimited-approval & Permit2 transaction risk auditor, and live address inspector for autonomous AI agents. Pay-per-call via x402 (USDC on Base).",
     url: origin,
-    version: env.APP_VERSION || "0.2.0",
+    version: env.APP_VERSION || "0.2.2",
     protocols: {
       mcp: `${origin}/mcp`,
       x402: {
@@ -75,6 +75,7 @@ export function buildLlmsTxt(origin: string, env: Env): string {
 - x402 Manifest: ${origin}/.well-known/x402.json
 - A2A Agent Card: ${origin}/.well-known/agent.json
 - Remote MCP Server: ${origin}/mcp
+- Offline Standalone Skill ($6 on Agensi.io): https://www.agensi.io/skills/evm-and-base-calldata-abi-and-tx-approval-auditor
 
 ## Paid Endpoints (x402 v2/v1 or Prepaid Base USDC API Key)
 - POST ${origin}/v1/decode/calldata ($0.002 USDC): Decode 0x hex calldata + OpenChain ABI lookup + risk verdict.
@@ -91,7 +92,7 @@ export function buildLlmsTxt(origin: string, env: Env): string {
 }
 
 export function renderLandingHtml(origin: string, env: Env): string {
-  const version = env.APP_VERSION || "0.2.0";
+  const version = env.APP_VERSION || "0.2.2";
   const network = env.X402_NETWORK || "eip155:8453";
   return `<!DOCTYPE html>
 <html lang="en">
@@ -141,6 +142,7 @@ export function renderLandingHtml(origin: string, env: Env): string {
       <a href="/.well-known/agent.json">A2A agent.json</a>
       <a href="/llms.txt">llms.txt</a>
       <a href="/health">Health</a>
+      <a href="https://www.agensi.io/skills/evm-and-base-calldata-abi-and-tx-approval-auditor" target="_blank" rel="noopener">Agensi Skill ($6)</a>
       <a href="https://github.com/digitalfuture/chaindecode-x402">GitHub</a>
     </div>
 

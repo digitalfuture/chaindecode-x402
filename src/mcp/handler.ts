@@ -141,7 +141,7 @@ export async function handleMcpRequest(
     return rpcOk(body.id, {
       protocolVersion: "2025-03-26",
       capabilities: { tools: {} },
-      serverInfo: { name: env.APP_NAME || "ChainDecode", version: env.APP_VERSION || "0.2.1" },
+      serverInfo: { name: env.APP_NAME || "ChainDecode", version: env.APP_VERSION || "0.2.2" },
     });
   }
   if (body.method === "ping") return rpcOk(body.id, {});
@@ -166,7 +166,7 @@ export async function handleMcpRequest(
             text: JSON.stringify(
               {
                 name: env.APP_NAME || "ChainDecode",
-                version: env.APP_VERSION || "0.2.1",
+                version: env.APP_VERSION || "0.2.2",
                 brandPortal: "https://digitalfuture.cloud.run",
                 chains: Object.keys(SUPPORTED_CHAINS),
                 network: env.X402_NETWORK || "eip155:8453",
@@ -174,6 +174,8 @@ export async function handleMcpRequest(
                 paidTools: { decode_calldata: "$0.002", audit_tx: "$0.003", inspect_address: "$0.002" },
                 cardPaymentUrl: POLAR_CHECKOUT_URL,
                 storefronts: {
+                  agensiSkill: "https://www.agensi.io/skills/evm-and-base-calldata-abi-and-tx-approval-auditor",
+                  agensiSkillPriceUsd: 6,
                   creatorStorefront: "https://www.agensi.io/creators/digitalfuture",
                 },
                 paymentMethods: [

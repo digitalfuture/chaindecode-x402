@@ -142,6 +142,11 @@ export function buildPaymentRequiredPayload(
       mcpTool: "claim_usdc_api_key",
       header: "X-API-Key: cd_live_...",
       cardCheckout: buildPolarCardCheckoutInfo(),
+      storefronts: {
+        agensiSkill: "https://www.agensi.io/skills/evm-and-base-calldata-abi-and-tx-approval-auditor",
+        agensiSkillPriceUsd: 6,
+        creatorStorefront: "https://www.agensi.io/creators/digitalfuture",
+      },
     },
     extensions: {
       bazaar: {

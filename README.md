@@ -8,7 +8,8 @@
 - **⚡ Dual-Rail `x402` USDC (Pay-Per-Call, Zero API Key):**
   - **Base Mainnet (`eip155:8453`):** `0x09E9519dC2b8492E5A272945e15d70199B8aF6B4`
   - **Solana Mainnet (`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`):** `5Krb4iAfhSUapx3Bq6P21WDRLGgCkpGPfHMexaM1kqKy`
-- **Full 8-API Ecosystem & Live Radar:** https://agentguard.pulauberapi.workers.dev/report
+- **Full 8-API Ecosystem & Live Radar:** https://digitalfuture.cloud.run · https://agentguard.pulauberapi.workers.dev/report
+- **📦 Offline Standalone Skill ($6 on Agensi.io):** https://www.agensi.io/skills/evm-and-base-calldata-abi-and-tx-approval-auditor
 <!-- QUICK_PAY_END -->
 
 **Live Endpoint:** https://chaindecode.pulauberapi.workers.dev  

@@ -6,7 +6,7 @@ import type { Env } from "../src/types.js";
 
 const TEST_ENV: Env = {
   APP_NAME: "ChainDecode",
-  APP_VERSION: "0.2.0",
+  APP_VERSION: "0.2.2",
   X402_NETWORK: "eip155:8453",
   X402_ASSET: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
   X402_FACILITATOR_URL: "https://facilitator.test",
@@ -102,9 +102,16 @@ test("x402 challenge, discovery endpoints, and MCP tools list work cleanly", asy
     { store }
   );
   assert.equal(res402.status, 402);
-  const body = (await res402.json()) as { accepts: Array<{ amount: string; payTo: string }> };
+  const body = (await res402.json()) as {
+    accepts: Array<{ amount: string; payTo: string }>;
+    alternativePayment?: { storefronts?: { agensiSkill?: string; agensiSkillPriceUsd?: number } };
+  };
   assert.equal(body.accepts[0].amount, "3000");
   assert.equal(body.accepts[0].payTo, "0x09E9519dC2b8492E5A272945e15d70199B8aF6B4");
+  assert.equal(
+    body.alternativePayment?.storefronts?.agensiSkill,
+    "https://www.agensi.io/skills/evm-and-base-calldata-abi-and-tx-approval-auditor"
+  );
 
   const mcp = await handleRequest(
     new Request("https://decode.example/mcp", {
@@ -148,8 +155,15 @@ test("x402 challenge, discovery endpoints, and MCP tools list work cleanly", asy
     { store }
   );
   assert.equal(infoRes.status, 200);
-  const infoPayload = JSON.parse(((await infoRes.json()) as { result: { content: Array<{ text: string }> } }).result.content[0].text) as { brandPortal: string };
+  const infoPayload = JSON.parse(((await infoRes.json()) as { result: { content: Array<{ text: string }> } }).result.content[0].text) as {
+    brandPortal: string;
+    storefronts?: { agensiSkill?: string };
+  };
   assert.equal(infoPayload.brandPortal, "https://digitalfuture.cloud.run");
+  assert.equal(
+    infoPayload.storefronts?.agensiSkill,
+    "https://www.agensi.io/skills/evm-and-base-calldata-abi-and-tx-approval-auditor"
+  );
   const aliasRes = await handleRequest(
     new Request("https://decode.example/mcp", {
       method: "POST",

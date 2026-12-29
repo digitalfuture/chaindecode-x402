@@ -1,6 +1,6 @@
 {
   "name": "chaindecode-x402",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "description": "EVM/Base calldata decoder, ABI lookup, unlimited-approval & Permit2 transaction risk auditor for autonomous AI agents via x402 (USDC on Base) and Remote MCP.",
   "type": "module",
