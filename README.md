@@ -1,5 +1,6 @@
 # ChainDecode — EVM/Base Calldata Decoder & Pre-Flight Tx Risk Auditor (`x402` + `MCP`)
 
+[![ChainDecode — Serverdex Report Card](https://serverdex.io/server/io-github-digitalfuture-chaindecode-x402/report-badge.svg)](https://serverdex.io/server/io-github-digitalfuture-chaindecode-x402?utm_source=report-badge)
 
 <!-- QUICK_PAY_START -->
 ## Quick Payment Options (Card or Crypto)

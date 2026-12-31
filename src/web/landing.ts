@@ -144,6 +144,7 @@ export function renderLandingHtml(origin: string, env: Env): string {
       <a href="/health">Health</a>
       <a href="https://www.agensi.io/skills/evm-and-base-calldata-abi-and-tx-approval-auditor" target="_blank" rel="noopener">Agensi Skill ($6)</a>
       <a href="https://github.com/digitalfuture/chaindecode-x402">GitHub</a>
+      <a href="https://serverdex.io/server/io-github-digitalfuture-chaindecode-x402?utm_source=badge">Serverdex</a>
     </div>
 
     <div class="grid">
