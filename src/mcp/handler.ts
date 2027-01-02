@@ -167,7 +167,7 @@ export async function handleMcpRequest(
               {
                 name: env.APP_NAME || "ChainDecode",
                 version: env.APP_VERSION || "0.2.2",
-                brandPortal: "https://digitalfuture.cloud.run",
+                brandPortal: "https://digitalfuture.app",
                 chains: Object.keys(SUPPORTED_CHAINS),
                 network: env.X402_NETWORK || "eip155:8453",
                 payTo: env.PAY_TO_ADDRESS || null,

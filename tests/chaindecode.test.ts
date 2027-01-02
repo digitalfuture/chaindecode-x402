@@ -159,7 +159,7 @@ test("x402 challenge, discovery endpoints, and MCP tools list work cleanly", asy
     brandPortal: string;
     storefronts?: { agensiSkill?: string };
   };
-  assert.equal(infoPayload.brandPortal, "https://digitalfuture.cloud.run");
+  assert.equal(infoPayload.brandPortal, "https://digitalfuture.app");
   assert.equal(
     infoPayload.storefronts?.agensiSkill,
     "https://www.agensi.io/skills/evm-and-base-calldata-abi-and-tx-approval-auditor"
